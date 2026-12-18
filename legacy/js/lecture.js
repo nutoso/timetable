@@ -5,8 +5,8 @@
 function navigateHome() {
   try {
     const s = JSON.parse(localStorage.getItem('tt_settings') || '{}');
-    if (s.theme === 'shinmen') { window.location.href = 'shinmen.html'; return; }
-    if (s.theme === 'flyer')   { window.location.href = 'flyer.html';   return; }
+    if (s.theme === 'shinmen') { window.location.href = '../shinmen.html'; return; }
+    if (s.theme === 'flyer')   { window.location.href = '../flyer.html';   return; }
   } catch {}
   window.location.href = 'index.html';
 }

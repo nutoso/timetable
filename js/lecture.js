@@ -2,12 +2,15 @@
  * lecture.js - 講義詳細・追加・編集
  */
 
+/**
+ * 保存・削除のあとに戻る画面。紙面・フライヤーから来たときだけそちらへ戻し、
+ * それ以外は新デザインの時間割へ。保存されたテーマでは振り分けない
+ * （4月の版で選んだテーマが残っている端末で、紙面に飛ばされていた。2026-12-18）
+ */
 function navigateHome() {
-  try {
-    const s = JSON.parse(localStorage.getItem('tt_settings') || '{}');
-    if (s.theme === 'shinmen') { window.location.href = 'shinmen.html'; return; }
-    if (s.theme === 'flyer')   { window.location.href = 'flyer.html';   return; }
-  } catch {}
+  const from = (document.referrer || '').split(/[?#]/)[0];
+  if (from.endsWith('/shinmen.html')) { window.location.href = 'shinmen.html'; return; }
+  if (from.endsWith('/flyer.html'))   { window.location.href = 'flyer.html';   return; }
   window.location.href = 'index.html';
 }
 

@@ -79,7 +79,8 @@ function renderGrid() {
           </div>`;
 
     DAY_KEYS.forEach((k, di) => {
-      const L     = lectures.find(l => l.dayOfWeek === k && l.period === p);
+      // 同じコマに複数あるときは、後から入れた講義を出す（4月の版と同じ。2026-12-18）
+      const L     = lectures.filter(l => l.dayOfWeek === k && l.period === p).pop();
       const open  = dayOpen(k);
       const style = `grid-column:${di + 2};grid-row:${p + 1};animation-delay:${n++ * 14}ms`;
 

@@ -145,7 +145,11 @@ function syncSheetDate() {
   const dup = document.getElementById('sh-dup');
   if (!v) { dow.textContent = ''; dup.classList.remove('on'); return; }
   dow.textContent = SHEET_JPDOW[parseISO(v).getDay()] + '曜';
-  dup.classList.toggle('on', getRecords().some(r => r.lectureId === sheetCurId && r.date === v));
+  const n = getRecords().filter(r => r.lectureId === sheetCurId && r.date === v).length;
+  dup.textContent = n > 1
+    ? `この日は記録が${n}件あります。押すと1件に置き換わります。`
+    : 'この日はすでに記録があります。押すと置き換わります。';
+  dup.classList.toggle('on', n > 0);
 }
 
 function renderSheetLog() {

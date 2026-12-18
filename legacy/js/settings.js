@@ -13,12 +13,12 @@ function initSettingsPage() {
       const theme = sw.dataset.theme;
       if (theme === 'shinmen') {
         saveSettings({ theme: 'shinmen' });
-        window.location.replace('shinmen.html');
+        window.location.replace('../shinmen.html');
         return;
       }
       if (theme === 'flyer') {
         saveSettings({ theme: 'flyer' });
-        window.location.replace('flyer.html');
+        window.location.replace('../flyer.html');
         return;
       }
       saveSettings({ theme });

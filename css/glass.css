@@ -362,8 +362,12 @@ body.fixed{overflow:hidden}
 .form-select{padding-right:34px}
 .form-hint{display:block;font-size:10.5px;color:var(--tx-3);margin-top:7px;line-height:1.6}
 .form-error{display:block;font-size:11px;color:var(--ng);margin-top:6px}
-.form-bottom-actions{display:flex;gap:10px;margin-top:18px}
-.form-bottom-actions .btn{flex:1}
+/* 縦に並べ、削除は離して最後に置く（横3つだと狭い幅で文字が割れていた） */
+.form-bottom-actions{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+.form-bottom-actions .btn{flex:none;white-space:nowrap}
+.form-bottom-actions .btn-primary{order:1}
+.form-bottom-actions .btn-secondary{order:2}
+.form-bottom-actions .btn-danger{order:3;margin-top:16px}
 
 /* 出席・欠席の手動調整ステッパー */
 .form-stepper{display:flex;align-items:center;border-radius:13px;overflow:hidden;
@@ -399,6 +403,12 @@ a.settings-item:active{background:rgba(255,255,255,.28)}
   border-right:2px solid var(--tx-3);border-bottom:2px solid var(--tx-3)}
 .settings-item-select{margin-left:auto;min-width:118px}
 .settings-item-select .form-select{padding:9px 30px 9px 11px;font-size:13px;border-radius:10px}
+/* 設定の「表示」のプルダウン（select そのものに付ける。押せる高さ 44px） */
+select.settings-item-select{height:44px;padding:0 34px 0 13px;border-radius:12px;cursor:pointer;
+  font-family:var(--f-jp);font-size:13.5px;color:var(--tx);outline:none;-webkit-appearance:none;appearance:none;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23545065' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center/11px 11px,var(--well);
+  border:var(--edge-dn);box-shadow:var(--dn-m)}
+select.settings-item-select:focus-visible{box-shadow:var(--dn-m),0 0 0 2px rgba(84,80,101,.35)}
 .settings-hint{font-size:10.5px;color:var(--tx-3);padding:9px 4px 0;line-height:1.6}
 .settings-period-block{padding:14px 15px}
 .settings-period-cols{display:flex;gap:10px}

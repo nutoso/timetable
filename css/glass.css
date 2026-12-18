@@ -144,10 +144,13 @@ body.fixed{overflow:hidden}
 .g-corner{grid-column:1;grid-row:1}
 .g-day{grid-row:1;display:flex;align-items:center;justify-content:center;border-radius:9px;
   position:relative;font-size:11px;font-weight:700;color:var(--tx-3)}
-.g-day.today::after{content:'';position:absolute;bottom:1px;left:50%;translate:-50% 0;
-  width:4px;height:4px;border-radius:50%;background:var(--tx-2)}
+/* 今日の曜日：点をやめ、濃い札に白い文字で示す（2026-12-18 オーナー決定）。
+   赤＝欠席・緑＝出席と紛れないよう、色は文字色の濃い墨を使う */
+.g-day.today{color:#fff;isolation:isolate}
+.g-day.today::before{content:'';position:absolute;z-index:-1;top:1px;bottom:1px;left:50%;translate:-50% 0;
+  width:26px;border-radius:99px;background:var(--tx)}
 .g-day.folded{writing-mode:vertical-rl;font-size:9.5px;letter-spacing:.08em;cursor:pointer}
-.g-day.folded.today::after{bottom:auto;top:1px}
+.g-day.folded.today::before{width:100%}
 .g-day.tog{cursor:pointer}
 
 .g-rail{grid-column:1;grid-row:2 / -1;border-radius:99px;

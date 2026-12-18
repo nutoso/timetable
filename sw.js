@@ -1,5 +1,5 @@
 // Service Worker — 大学時間割 PWA
-const CACHE_NAME = 'timetable-v11';
+const CACHE_NAME = 'timetable-v12';
 
 const ASSETS = [
   './',

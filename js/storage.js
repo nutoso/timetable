@@ -23,7 +23,7 @@ const DEFAULT_SETTINGS = {
   displayDays: 'weekday',  // 'weekday' | 'sat' | 'sun'
   periodsCount: 6,
   periodTimes: DEFAULT_PERIOD_TIMES,
-  theme: 'midnight',       // 'midnight' | 'sakura' | 'blueprint' | 'washi'
+  theme: 'glass',          // 新デザイン（硝子板）。旧テーマは legacy/ 側で扱う
   grade: 1,               // 1〜6
   semester: '前期',        // '前期' | '後期'
   gestureEnabled: true,
@@ -47,6 +47,18 @@ function load(key) {
 
 function save(key, data) {
   localStorage.setItem(key, JSON.stringify(data));
+}
+
+/**
+ * 回数（全講義回数・休める上限回数）を整える。
+ * 空・数値でないものは既定値、範囲の外は min〜max に収め、小数は切り捨てる。
+ * 0 は正しい値として残す（以前は `|| 5` で 0 が 5 に置き換わっていた。2026-12-18 修正）。
+ */
+function toCount(v, def, min = 0, max = 99) {
+  if (v === null || v === undefined || String(v).trim() === '') return def;
+  const n = Number(v);
+  if (!Number.isFinite(n)) return def;
+  return Math.min(max, Math.max(min, Math.floor(n)));
 }
 
 /* ---- 講義マスター ---- */
@@ -169,4 +181,66 @@ function initDemoData() {
   const now = new Date().toISOString();
   const lectures = demos.map(d => ({ ...d, id: genId(), createdAt: now, updatedAt: now }));
   save(KEYS.LECTURES, lectures);
+}
+
+/* ============================================================
+   日付指定の記録（硝子板デザイン用）
+   1つの講義・1つの日付につき1件。同じ日に記録すると置き換える。
+   ※ 旧 saveRecord（累積方式）は legacy/ 用に残してある
+   ============================================================ */
+
+/** その講義の記録を新しい日付順で返す */
+function getRecordsFor(lectureId) {
+  return getRecords()
+    .filter(r => r.lectureId === lectureId)
+    .sort((a, b) => b.date.localeCompare(a.date));
+}
+
+/** 指定日に出欠を記録する（同じ日の既存記録は置き換え）。置き換えたら true */
+function setRecordOn(lectureId, date, status) {
+  const records = getRecords();
+  const before  = records.length;
+  const kept    = records.filter(r => !(r.lectureId === lectureId && r.date === date));
+  const replaced = kept.length !== before;
+  kept.push({ id: genId(), lectureId, date, status, updatedAt: new Date().toISOString() });
+  save(KEYS.RECORDS, kept);
+  return replaced;
+}
+
+/** 記録を1件だけ削除する */
+function deleteRecordById(id) {
+  save(KEYS.RECORDS, getRecords().filter(r => r.id !== id));
+}
+
+/** 講義のメモだけを更新する */
+function saveMemo(lectureId, memo) {
+  const lectures = getLectures();
+  const idx = lectures.findIndex(l => l.id === lectureId);
+  if (idx < 0) return;
+  lectures[idx] = { ...lectures[idx], memo, updatedAt: new Date().toISOString() };
+  save(KEYS.LECTURES, lectures);
+}
+
+/** 出席・欠席の合計（日付つき記録 ＋ 手動調整分） */
+function getTally(lectureId) {
+  const lecture = getLecture(lectureId);
+  const rs = getRecords().filter(r => r.lectureId === lectureId);
+  const recAttend = rs.filter(r => r.status === 'attend').length;
+  const recAbsent = rs.filter(r => r.status === 'absent').length;
+  const offA = lecture?.attendOffset || 0;
+  const offB = lecture?.absentOffset || 0;
+  return {
+    attend: recAttend + offA,
+    absent: recAbsent + offB,
+    dated:  { attend: recAttend, absent: recAbsent },
+    offset: { attend: offA,      absent: offB      },
+  };
+}
+
+/** 講義IDから安定した科目色を割り当てる */
+const SUBJECT_HUES = ['#7FA3C4','#84B79A','#D6A07A','#C48CA8','#9A97C9','#BFAE72','#7FB8BC','#C08C8C','#93A97F'];
+function hueOf(lectureId) {
+  let h = 0;
+  for (let i = 0; i < lectureId.length; i++) h = (h * 31 + lectureId.charCodeAt(i)) >>> 0;
+  return SUBJECT_HUES[h % SUBJECT_HUES.length];
 }

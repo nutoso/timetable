@@ -181,8 +181,8 @@ function processLectureImport(raw) {
     room:         String(l.room         ?? '').trim(),
     dayOfWeek:    Number(l.dayOfWeek),
     period:       Number(l.period),
-    maxAbsences:  Number(l.maxAbsences) || 5,
-    totalClasses: Number(l.totalClasses) || 15,
+    maxAbsences:  toCount(l.maxAbsences, 5),
+    totalClasses: toCount(l.totalClasses, 15, 1),
     memo:         String(l.memo         ?? '').trim(),
   })));
 }

@@ -86,7 +86,7 @@ function renderDetail(lecture) {
           <span class="stat-label">${remaining >= 0 ? 'あと休める' : '回超過'}</span>
         </div>
         <div class="stat-item">
-          <span class="stat-value" style="color:var(--color-text-secondary)">${summary.total}<span style="font-size:14px;font-weight:400"> / ${lecture.totalClasses ?? 15}</span></span>
+          <span class="stat-value" style="color:var(--tx-2)">${summary.total}<span style="font-size:14px;font-weight:400"> / ${lecture.totalClasses ?? 15}</span></span>
           <span class="stat-label">回数</span>
         </div>
       </div>
@@ -266,11 +266,23 @@ function renderForm(lecture) {
       <div class="form-row">
         <div class="form-group">
           <label class="form-label">出席数</label>
-          <input class="form-input" id="f-attend" type="number" min="0" max="999" value="${totalAttend}">
+          <div class="form-stepper" id="stepper-attend">
+            <button class="form-stepper-btn" id="btn-attend-minus" type="button" aria-label="出席を減らす">−</button>
+            <div class="form-stepper-divider"></div>
+            <span class="form-stepper-value" id="f-attend">${totalAttend}</span>
+            <div class="form-stepper-divider"></div>
+            <button class="form-stepper-btn" id="btn-attend-plus" type="button" aria-label="出席を増やす">＋</button>
+          </div>
         </div>
         <div class="form-group">
           <label class="form-label">欠席数</label>
-          <input class="form-input" id="f-absent" type="number" min="0" max="999" value="${totalAbsent}">
+          <div class="form-stepper" id="stepper-absent">
+            <button class="form-stepper-btn" id="btn-absent-minus" type="button" aria-label="欠席を減らす">−</button>
+            <div class="form-stepper-divider"></div>
+            <span class="form-stepper-value" id="f-absent">${totalAbsent}</span>
+            <div class="form-stepper-divider"></div>
+            <button class="form-stepper-btn" id="btn-absent-plus" type="button" aria-label="欠席を増やす">＋</button>
+          </div>
         </div>
       </div>
       <span class="form-hint" style="margin-top:-12px">記録の自動集計値を直接修正できます</span>
@@ -291,6 +303,8 @@ function renderForm(lecture) {
   document.getElementById('btn-cancel').addEventListener('click', () => history.back());
   if (isEdit) {
     document.getElementById('btn-delete').addEventListener('click', () => showDeleteSheet(lecture));
+    setupStepper('f-attend', 'btn-attend-minus', 'btn-attend-plus');
+    setupStepper('f-absent', 'btn-absent-minus', 'btn-absent-plus');
   }
 
   // 入力時にエラーを消す
@@ -323,8 +337,8 @@ function saveForm(existingId) {
     room:         document.getElementById('f-room').value.trim(),
     dayOfWeek:    Number(document.getElementById('f-dow').value),
     period:       Number(document.getElementById('f-period').value),
-    totalClasses: Number(document.getElementById('f-total').value)   || 15,
-    maxAbsences:  Number(document.getElementById('f-max-abs').value) || 5,
+    totalClasses: toCount(document.getElementById('f-total').value, 15, 1),
+    maxAbsences:  toCount(document.getElementById('f-max-abs').value, 5),
     memo:         document.getElementById('f-memo').value.trim(),
   };
 
@@ -332,12 +346,31 @@ function saveForm(existingId) {
     const recs = getRecords().filter(r => r.lectureId === existingId);
     const recAttend = recs.filter(r => r.status === 'attend').length;
     const recAbsent = recs.filter(r => r.status === 'absent').length;
-    data.attendOffset = Number(document.getElementById('f-attend').value) - recAttend;
-    data.absentOffset = Number(document.getElementById('f-absent').value) - recAbsent;
+    data.attendOffset = Number(document.getElementById('f-attend').textContent) - recAttend;
+    data.absentOffset = Number(document.getElementById('f-absent').textContent) - recAbsent;
   }
 
   saveLecture(data);
   navigateHome();
+}
+
+/* ---- ステッパー初期化 ---- */
+function setupStepper(valueId, minusBtnId, plusBtnId) {
+  const valueEl = document.getElementById(valueId);
+  const minusBtn = document.getElementById(minusBtnId);
+  const plusBtn  = document.getElementById(plusBtnId);
+
+  const getValue = () => Number(valueEl.textContent) || 0;
+  const setValue = (n) => {
+    const clamped = Math.max(0, n);
+    valueEl.textContent = clamped;
+    minusBtn.disabled = clamped <= 0;
+  };
+
+  minusBtn.disabled = getValue() <= 0;
+
+  minusBtn.addEventListener('click', () => setValue(getValue() - 1));
+  plusBtn.addEventListener('click',  () => setValue(getValue() + 1));
 }
 
 /* ---- 削除確認シート ---- */
@@ -350,7 +383,7 @@ function showDeleteSheet(lecture) {
     <div class="context-menu">
       <div class="context-menu-handle"></div>
       <div class="context-menu-title">「${escHtml(lecture.name)}」を削除しますか？</div>
-      <p style="font-size:var(--text-sm);color:var(--color-text-muted);margin-bottom:var(--space-4)">
+      <p style="font-size:12px;color:var(--tx-3);margin-bottom:16px">
         出席記録もすべて削除されます。この操作は取り消せません。
       </p>
       <div style="display:flex;flex-direction:column;gap:var(--space-3)">

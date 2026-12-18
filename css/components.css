@@ -758,6 +758,65 @@
   color: var(--color-text-muted);
 }
 
+/* ステッパー（出席数・欠席数） */
+.form-stepper {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  height: 48px;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  overflow: hidden;
+}
+
+.form-stepper-btn {
+  flex-shrink: 0;
+  width: 48px;
+  height: 100%;
+  background: var(--color-surface-3, var(--color-surface-2));
+  border: none;
+  color: var(--color-text-primary);
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.12s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.form-stepper-btn:active {
+  background: var(--color-border);
+}
+
+.form-stepper-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.form-stepper-divider {
+  width: 1.5px;
+  height: 28px;
+  background: var(--color-border);
+  flex-shrink: 0;
+}
+
+.form-stepper-value {
+  flex: 1;
+  text-align: center;
+  font-size: var(--text-lg, 18px);
+  font-weight: var(--font-semibold, 600);
+  color: var(--color-text-primary);
+  background: transparent;
+  border: none;
+  outline: none;
+  padding: 0;
+  min-width: 0;
+}
+
 /* =============================
    ボタン（汎用）
    ============================= */

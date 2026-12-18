@@ -4,6 +4,7 @@
 
 /* ---- テーマ適用（全ページ共通・即時実行） ---- */
 const THEME_BG_COLORS = {
+  glass:     '#EBEEEE',
   midnight:  '#0D1117',
   sakura:    '#FDF0F4',
   blueprint: '#060E1A',
@@ -17,10 +18,19 @@ const THEME_BG_COLORS = {
 const SHINMEN_FONTS_ID = 'shinmen-gfonts';
 
 function applyTheme(theme) {
-  const t = theme || 'midnight';
+  const t = theme || 'glass';
   document.documentElement.setAttribute('data-theme', t);
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = THEME_BG_COLORS[t] || THEME_BG_COLORS.midnight;
+  if (meta) meta.content = THEME_BG_COLORS[t] || THEME_BG_COLORS.glass;
+
+  // 硝子板は単一デザイン。旧テーマの装飾SVGは描かない
+  if (t === 'glass') {
+    ['theme-deco', 'header-deco', 'nav-deco'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.remove();
+    });
+    return;
+  }
 
   // 紙面テーマのみ Google Fonts を動的ロード
   if (t === 'shinmen') {
@@ -36,14 +46,9 @@ function applyTheme(theme) {
   renderThemeDecoration(t);
 }
 
-(function () {
-  try {
-    const s = JSON.parse(localStorage.getItem('tt_settings') || '{}');
-    applyTheme(s.theme || 'midnight');
-  } catch (e) {
-    applyTheme('midnight');
-  }
-})();
+// 新デザインのページは単一デザイン。保存済みの旧テーマ名に引きずられないよう常に glass を適用する
+// （旧デザインは legacy/ 配下が自前の app.js でテーマを扱う）
+applyTheme('glass');
 
 /* ---- 日付ユーティリティ ---- */
 const TODAY = new Date();
@@ -167,14 +172,6 @@ function showContextMenu(title, items) {
 
 /* ---- ナビゲーション ---- */
 function navigate(url) {
-  // index.html への遷移は、テーマに応じてリダイレクト
-  if (url === 'index.html') {
-    try {
-      const s = JSON.parse(localStorage.getItem('tt_settings') || '{}');
-      if (s.theme === 'shinmen') { window.location.href = 'shinmen.html'; return; }
-      if (s.theme === 'flyer')   { window.location.href = 'flyer.html';   return; }
-    } catch {}
-  }
   window.location.href = url;
 }
 

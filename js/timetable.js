@@ -1,138 +1,132 @@
 /**
- * timetable.js - ホーム画面（週間グリッド）
+ * timetable.js — 時間割（週グリッド）
+ * 駒の見た目は出欠で変えない。詳細と記録は sheet.js のシートで扱う。
  */
 
-const todayStr = getTodayStr();
+const TT_JPDOW  = ['日', '月', '火', '水', '木', '金', '土'];
+const TT_ENDOW  = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 
-/* ---- 初期化 ---- */
+let SETTINGS   = null;
+let DAY_KEYS   = [];
+let MAX_PERIOD = 6;
+const expandedDays = new Set();
+
 function initTimetable() {
-  initDateHeader();
-  renderAll();
-}
+  SETTINGS = getSettings();
 
-/* ---- 日付ヒーローヘッダー ---- */
-function initDateHeader() {
-  const dayEl      = document.getElementById('header-day');
-  const dateEl     = document.getElementById('header-date');
-  const semesterEl = document.getElementById('header-semester');
-
-  if (dayEl) dayEl.textContent = DOW_LABELS[getTodayDow()] + '曜日';
-  if (dateEl) {
-    const m = TODAY.getMonth() + 1;
-    const d = TODAY.getDate();
-    dateEl.textContent = `${m}月${d}日`;
-  }
-  if (semesterEl) {
-    const s = getSettings();
-    semesterEl.textContent = `${s.grade}年生 ${s.semester}`;
-  }
-}
-
-function renderAll() {
-  const settings = getSettings();
-  renderWeekGrid(settings);
-  initGridSwipeHandlers(settings);  // 設定を渡してスワイプ/ダブルタップ/確認を制御
-  if (window.lucide) lucide.createIcons();
-}
-
-/* ---- 週間グリッド ---- */
-function renderWeekGrid(settings) {
-  const container = document.getElementById('week-grid-container');
-  if (!container) return;
+  DAY_KEYS = [1, 2, 3, 4, 5];
+  if (SETTINGS.displayDays === 'sat') DAY_KEYS = [1, 2, 3, 4, 5, 6];
+  if (SETTINGS.displayDays === 'sun') DAY_KEYS = [1, 2, 3, 4, 5, 6, 0];
 
   const lectures = getLectures();
-  const today = getTodayDow();
+  MAX_PERIOD = Math.max(SETTINGS.periodsCount || 6, ...lectures.map(l => l.period || 0), 1);
 
-  // 表示する曜日
-  let dows = [1, 2, 3, 4, 5];
-  if (settings.displayDays === 'sat') dows.push(6);
-  if (settings.displayDays === 'sun') dows.push(6, 0);
+  renderTopbar();
+  renderGrid();
+  initSheet(renderGrid);
+}
 
-  // 最大時限
-  const maxPeriod = Math.max(
-    settings.periodsCount,
-    ...lectures.map(l => l.period || 0),
-    1
-  );
+function renderTopbar() {
+  const dow = TODAY.getDay();
+  document.getElementById('tb-en').textContent   = TT_ENDOW[dow];
+  document.getElementById('tb-jp').textContent   = TT_JPDOW[dow];
+  document.getElementById('tb-date').textContent = `${TODAY.getMonth() + 1}月${TODAY.getDate()}日`;
+  document.getElementById('tb-sub').textContent  = `${SETTINGS.grade}年 ・ ${SETTINGS.semester}`;
+}
 
-  // 曜日×時限 のマップ
-  const map = {};
-  lectures.forEach(l => { map[`${l.dayOfWeek}-${l.period}`] = l; });
+/* ---- 授業のない曜日を畳む ----
+   畳むのは「列幅が足りないとき」の工夫なので、授業のある曜日が3日未満のときは畳まない。
+   1日だけ開くと、その列が画面幅いっぱいまで広がって不格好になるため。 */
+function foldingActive() {
+  const lectures = getLectures();
+  return DAY_KEYS.filter(k => lectures.some(l => l.dayOfWeek === k)).length >= 3;
+}
+const dayOpen = k =>
+  !foldingActive() || getLectures().some(l => l.dayOfWeek === k) || expandedDays.has(k);
 
-  // 時限→開始時刻・終了時刻マップ（講義データ優先、なければ設定から計算）
-  const periodTimeMap    = buildPeriodTimeMap(lectures, settings, maxPeriod);
-  const periodEndTimeMap = buildPeriodEndTimeMap(lectures, settings, maxPeriod);
+function periodTime(p, which) {
+  const t = (SETTINGS.periodTimes || [])[p - 1];
+  return (t && t[which]) || '—';
+}
 
-  // グリッドの列テンプレート
-  const cols = `44px repeat(${dows.length}, 1fr)`;
+function renderGrid() {
+  const grid = document.getElementById('week-grid');
+  if (!grid) return;
 
-  let html = `<div class="week-grid">`;
+  const lectures = getLectures();
+  const todayDow = TODAY.getDay();
 
-  // ヘッダー行
-  html += `<div class="wg-header-row" style="grid-template-columns:${cols}">`;
-  html += `<div class="wg-corner"></div>`;
-  dows.forEach(dow => {
-    const isToday = dow === today;
-    html += `<div class="wg-day-header${isToday ? ' today' : ''}">${DOW_LABELS[dow]}</div>`;
+  const cols = ['var(--rail-w)'];
+  DAY_KEYS.forEach(k => cols.push(dayOpen(k) ? 'minmax(0,1fr)' : 'var(--fold)'));
+  grid.style.gridTemplateColumns = cols.join(' ');
+  grid.style.gridTemplateRows    = `20px repeat(${MAX_PERIOD}, minmax(0,1fr))`;
+
+  let h = '<div class="g-corner"></div><div class="g-rail"></div>';
+  let n = 0;
+
+  const folding = foldingActive();
+  DAY_KEYS.forEach((k, i) => {
+    const open    = dayOpen(k);
+    const canFold = folding && !lectures.some(l => l.dayOfWeek === k);
+    h += `<div class="g-day ${open ? '' : 'folded'} ${k === todayDow ? 'today' : ''} ${canFold ? 'tog' : ''}"
+            data-day="${k}" style="grid-column:${i + 2};animation-delay:${n++ * 14}ms">${TT_JPDOW[k]}</div>`;
   });
-  html += `</div>`;
 
-  // 時限行
-  for (let p = 1; p <= maxPeriod; p++) {
-    html += `<div class="wg-row" style="grid-template-columns:${cols}">`;
-    html += `<div class="wg-period-label"><div class="wg-period-num">${p}</div><div class="wg-period-time">${periodTimeMap[p]}</div><div class="wg-period-time">${periodEndTimeMap[p]}</div></div>`;
-    dows.forEach(dow => {
-      const lecture = map[`${dow}-${p}`];
-      if (lecture) {
-        const record = getRecordByDate(lecture.id, todayStr);
-        const status = record?.status ?? null;
-        const statusCls = status ? `status-${status}` : '';
-        const todayCls = dow === today ? 'today-col' : '';
-        html += `
-          <div class="wg-cell ${statusCls} ${todayCls}" data-id="${lecture.id}">
-            <div class="wg-cell-name">${escHtml(lecture.name)}</div>
-            ${lecture.room ? `<div class="wg-cell-room">${escHtml(lecture.room)}</div>` : ''}
+  for (let p = 1; p <= MAX_PERIOD; p++) {
+    h += `<div class="g-per" style="grid-row:${p + 1};animation-delay:${n++ * 14}ms">
+            <span class="n">${p}</span>
+            <span class="t">${periodTime(p, 'start')}<br>${periodTime(p, 'end')}</span>
           </div>`;
-      } else {
-        const todayCls = dow === today ? 'today-col' : '';
-        html += `<div class="wg-cell empty ${todayCls}"></div>`;
+
+    DAY_KEYS.forEach((k, di) => {
+      const L     = lectures.find(l => l.dayOfWeek === k && l.period === p);
+      const open  = dayOpen(k);
+      const style = `grid-column:${di + 2};grid-row:${p + 1};animation-delay:${n++ * 14}ms`;
+
+      if (!L) {
+        h += `<div class="cell empty ${open ? '' : 'fold-tap'}" ${open ? '' : `data-openday="${k}"`} style="${style}"></div>`;
+        return;
       }
+      const hasMemo = (L.memo || '').trim() ? '1' : '0';
+      h += `<div class="cell ${open ? '' : 'folded'}" role="button" tabindex="0"
+              data-id="${L.id}" data-memo="${hasMemo}" style="${style};--h:${hueOf(L.id)}">
+              <span class="memo-dot"></span>
+              <span class="nm">${escHtml(L.name)}</span>
+              ${L.room    ? `<span class="rm">${escHtml(L.room)}</span>`    : ''}
+              ${L.teacher ? `<span class="tc">${escHtml(L.teacher)}</span>` : ''}
+            </div>`;
     });
-    html += `</div>`;
   }
 
-  html += `</div>`;
-  container.innerHTML = html;
+  grid.innerHTML = h;
 
-  // セルクリック → 講義詳細
-  container.querySelectorAll('.wg-cell:not(.empty)').forEach(cell => {
-    cell.addEventListener('click', () => {
-      navigate(`lecture.html?id=${cell.dataset.id}`);
+  // 講義が1件もないときの案内
+  const tray = grid.closest('.tray');
+  const old  = tray && tray.querySelector('.tray-empty');
+  if (old) old.remove();
+  if (tray && !lectures.length) {
+    const box = document.createElement('div');
+    box.className = 'tray-empty';
+    box.innerHTML = `<div class="tray-empty-title">時間割がまだ空です</div>
+      <div class="tray-empty-desc">右上の「＋」から講義を追加するか、<br>設定からJSONを読み込めます。</div>
+      <a class="btn btn-primary" href="lecture.html?mode=new">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>講義を追加
+      </a>`;
+    tray.appendChild(box);
+  }
+
+  grid.querySelectorAll('.cell[data-id]').forEach(c => {
+    c.addEventListener('click', () => openSheet(c.dataset.id));
+    c.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openSheet(c.dataset.id); }
     });
   });
+  grid.querySelectorAll('[data-openday]').forEach(c =>
+    c.addEventListener('click', () => { expandedDays.add(+c.dataset.openday); renderGrid(); }));
+  grid.querySelectorAll('.g-day.folded, .g-day.tog').forEach(d =>
+    d.addEventListener('click', () => {
+      const k = +d.dataset.day;
+      expandedDays.has(k) ? expandedDays.delete(k) : expandedDays.add(k);
+      renderGrid();
+    }));
 }
-
-/* ---- 時限→開始時刻マップ ---- */
-function buildPeriodTimeMap(lectures, settings, maxPeriod) {
-  const times = settings.periodTimes || [];
-  const map = {};
-  for (let p = 1; p <= maxPeriod; p++) {
-    map[p] = times[p - 1]?.start || '—';
-  }
-  // 講義個別の startTime があれば上書き
-  lectures.forEach(l => { if (l.startTime) map[l.period] = l.startTime; });
-  return map;
-}
-
-/* ---- 時限→終了時刻マップ ---- */
-function buildPeriodEndTimeMap(lectures, settings, maxPeriod) {
-  const times = settings.periodTimes || [];
-  const map = {};
-  for (let p = 1; p <= maxPeriod; p++) {
-    map[p] = times[p - 1]?.end || '—';
-  }
-  lectures.forEach(l => { if (l.endTime) map[l.period] = l.endTime; });
-  return map;
-}
-
-// escHtml は app.js で定義
